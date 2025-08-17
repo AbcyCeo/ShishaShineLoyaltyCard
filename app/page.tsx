@@ -125,7 +125,7 @@ export default function Home() {
           <div className="rounded-2xl border border-gray-200 bg-white shadow-sm">
             <div className="flex items-start justify-between gap-6 px-8 py-6">
               <div>
-                <h1 className="text-3xl font-bold tracking-tight">Shisha Shine Loyalty Dashboard</h1>
+                <h1 className="text-3xl font-bold tracking-tight">Shisha Shine Loyalty Card Dashboard</h1>
                 <p className="text-gray-500">Manage intakes, washes, and redemptions with ease.</p>
               </div>
               <div className="shrink-0 flex flex-col items-end">
