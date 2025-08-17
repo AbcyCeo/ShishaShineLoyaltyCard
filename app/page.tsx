@@ -12,19 +12,18 @@ type Account = { plate: string; phone?: string; current_count: number; updated_a
 
 const HEARTBEAT_SECONDS = 10;
 const AUTOCLEAR_DAYS = 90;
-const CLEAR_PIN = "1990"; // per your request
+const CLEAR_PIN = "1990";
 
-// helpers
 const toISODate = (d: Date) => d.toISOString().slice(0, 10);
 const normalizePlate = (v: string) => v.replace(/\s+/g, " ").trim().toUpperCase();
 
-function downloadCsv(filename: string, rows: any[]) {
+function downloadCsv(filename: string, rows: Record<string, unknown>[]) {
   if (!rows.length) return;
   const headers = Object.keys(rows[0]);
   const csv = [
     headers.join(","),
     ...rows.map((r) =>
-      headers.map((h) => `"${String(r[h] ?? "").replace(/"/g, '""')}"`).join(","),
+      headers.map((h) => `"${String((r as Record<string, unknown>)[h] ?? "").replace(/"/g, '""')}"`).join(","),
     ),
   ].join("\n");
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
@@ -43,11 +42,11 @@ export default function Home() {
   const [intakeCount, setIntakeCount] = useState<number | "">("");
   const [searchPlate, setSearchPlate] = useState("");
 
-  // data (in-memory demo until we wire Google Sheets)
+  // data (in-memory demo)
   const [txns, setTxns] = useState<Txn[]>([]);
   const [accounts, setAccounts] = useState<Record<string, Account>>({});
 
-  // heartbeat — hydration-safe (render time only after mount)
+  // heartbeat (hydration-safe)
   const [lastBeat, setLastBeat] = useState<string | null>(null);
   const hbRef = useRef<number | null>(null);
   useEffect(() => {
@@ -65,12 +64,11 @@ export default function Home() {
   );
   const [exportTo, setExportTo] = useState(toISODate(new Date()));
 
-  // derived
   const normalizedPlateInput = normalizePlate(plateInput);
   const accountForInput = accounts[normalizedPlateInput];
   const isRedeemDue = !!accountForInput && accountForInput.current_count === 5;
 
-  // business logic (matches your rules)
+  // rules
   function handleSaveIntake() {
     const plate = normalizePlate(intakePlate);
     const phone = intakePhone.trim();
@@ -81,7 +79,6 @@ export default function Home() {
     setAccounts((p) => ({ ...p, [plate]: { plate, phone, current_count: start, updated_at: now } }));
     setIntakePlate(""); setIntakePhone(""); setIntakeCount("");
   }
-
   function handlePaidWash() {
     const plate = normalizePlate(plateInput);
     if (!plate) return alert("Enter a plate.");
@@ -92,7 +89,6 @@ export default function Home() {
     setAccounts((p) => ({ ...p, [plate]: { ...acc, current_count: acc.current_count + 1, updated_at: now } }));
     setTxns((p) => [{ id: crypto.randomUUID(), plate, action: "PAID_WASH", occurred_at: now }, ...p]);
   }
-
   function handleRedeem() {
     const plate = normalizePlate(plateInput);
     if (!plate) return alert("Enter a plate.");
@@ -103,11 +99,10 @@ export default function Home() {
     setTxns((p) => [{ id: crypto.randomUUID(), plate, action: "REDEEM_FREE", occurred_at: now }, ...p]);
     setAccounts((p) => ({ ...p, [plate]: { ...acc, current_count: 0, updated_at: now } }));
   }
-
   function runAutoClearNow() {
     const pin = window.prompt("Enter CLEAR PIN to remove ALL history (transactions).");
     if (pin !== CLEAR_PIN) return alert("Incorrect PIN. History was not cleared.");
-    setTxns([]); // history gone; accounts remain
+    setTxns([]);
   }
 
   const txnsWithinRange = useMemo(() => {
@@ -119,11 +114,8 @@ export default function Home() {
     });
   }, [txns, exportFrom, exportTo]);
 
-  // History summary (one card only)
+  // history derived (single summary)
   const normalizedSearch = normalizePlate(searchPlate);
-  const exactAcc = normalizedSearch ? accounts[normalizedSearch] : undefined;
-  const lastActionForExact =
-    normalizedSearch && txns.find((t) => normalizePlate(t.plate) === normalizedSearch)?.action;
 
   return (
     <main className={`${montserrat.className} min-h-screen bg-gray-50 text-gray-900`}>
@@ -160,7 +152,7 @@ export default function Home() {
 
       {/* Content */}
       <section className="mx-auto max-w-7xl px-6 pb-10 grid md:grid-cols-3 gap-8">
-        {/* Panel 1 – Daily Actions */}
+        {/* Daily Actions */}
         <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-200 hover:shadow-md transition">
           <h2 className="font-semibold text-lg mb-4">Daily Actions</h2>
           <input
@@ -190,12 +182,10 @@ export default function Home() {
               Redeem Free Wash
             </button>
           </div>
-          <p className="mt-3 text-sm text-gray-500">
-            System blocks the 6th paid wash; redeem instead.
-          </p>
+          <p className="mt-3 text-sm text-gray-500">System blocks the 6th paid wash; redeem instead.</p>
         </div>
 
-        {/* Panel 2 – Intake */}
+        {/* Intake */}
         <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-200 hover:shadow-md transition">
           <h2 className="font-semibold text-lg mb-4">Intake</h2>
           <input
@@ -232,7 +222,7 @@ export default function Home() {
           </button>
         </div>
 
-        {/* Panel 3 – History & Search (single summary card) */}
+        {/* History & Search (single summary card) */}
         <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-200 hover:shadow-md transition">
           <h2 className="font-semibold text-lg mb-4">History & Search</h2>
           <input
@@ -242,7 +232,6 @@ export default function Home() {
             onChange={(e) => setSearchPlate(e.target.value)}
             className="w-full p-3 mb-4 border rounded-lg"
           />
-
           {!normalizePlate(searchPlate) ? (
             <div className="text-sm text-gray-500">Type a plate to view account summary.</div>
           ) : !accounts[normalizePlate(searchPlate)] ? (
@@ -329,7 +318,7 @@ function ExportControls({
   function handleExport() {
     const rows = txnsWithinRange.map((t) => ({
       id: t.id, plate: t.plate, action: t.action, occurred_at: t.occurred_at,
-    }));
+    })) as Record<string, unknown>[];
     const fname = `shisha_txns_${exportFrom}_to_${exportTo}.csv`;
     downloadCsv(fname, rows);
   }
